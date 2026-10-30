@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: undangan-api
+    runtime: python
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    disk:
+      name: undangan-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////var/data/undangan.db
+      - key: CORS_ORIGINS
+        sync: false
