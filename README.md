@@ -1,6 +1,6 @@
 # Backend Undangan
 
-REST API FastAPI untuk mengelola undangan berdasarkan slug dan RSVP tamu. Database menggunakan SQLite melalui SQLAlchemy. Untuk deployment Render, database disimpan pada persistent disk agar tidak hilang saat service restart atau deploy ulang.
+REST API FastAPI untuk mengelola undangan berdasarkan slug dan RSVP tamu. Aplikasi menggunakan SQLAlchemy, dengan SQLite untuk pengembangan lokal dan PostgreSQL untuk deployment Render.
 
 ## Menjalankan lokal (Windows)
 
@@ -24,33 +24,34 @@ API tersedia di `http://localhost:8000`, dokumentasi interaktif di `/docs`, dan 
 $env:CORS_ORIGINS = "http://localhost:5173,https://frontend-contoh.onrender.com"
 ```
 
-## Deploy ke Render
+## Deploy ke Render dengan PostgreSQL
 
-Repository ini menyediakan [render.yaml](./render.yaml) sebagai Blueprint. File tersebut mengonfigurasi:
+Deployment dapat dilakukan manual dari Render Dashboard; tidak perlu Blueprint atau persistent disk. Render Web Service Free memiliki filesystem sementara, jadi SQLite lokal tidak cocok untuk penyimpanan data yang harus bertahan. Gunakan PostgreSQL terkelola seperti Render Postgres atau Neon dan hubungkan melalui `DATABASE_URL`.
 
-- Build command: `python -m pip install -r requirements.txt`
-- Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Health check: `/health`
-- Persistent disk 1 GB yang di-mount pada `/var/data`
-- SQLite database di `/var/data/undangan.db` melalui `DATABASE_URL=sqlite:////var/data/undangan.db`
+1. Siapkan database PostgreSQL di Render atau Neon. Untuk Neon, buat project dan database di Neon Console lalu pilih **Connect** untuk mendapatkan connection string. Pilih pooled connection string yang hostname-nya menyertakan `-pooler`; connection string Neon menyertakan `sslmode=require`.
+2. Push repository ke GitHub.
+3. Dari Render Dashboard pilih **New +** → **Web Service**, hubungkan repository, lalu pilih plan **Free**. Jika memungkinkan, pilih region yang dekat dengan region database.
+4. Atur:
+   - Build command: `python -m pip install -r requirements.txt`
+   - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - Health check path: `/health`
+5. Pada pengaturan Environment service, tambahkan `DATABASE_URL`:
+   - Render Postgres: gunakan **Internal Database URL** jika Web Service dan database berada dalam akun serta region Render yang sama.
+   - Neon: masukkan pooled connection string dari Neon Console.
+   
+   Simpan sebagai environment variable di Render; jangan menaruh URL/kredensial di Git.
+6. Tambahkan `CORS_ORIGINS` dengan origin frontend production, misalnya `https://nama-frontend.onrender.com`, lalu deploy.
 
-Langkah deploy:
+Render Postgres internal URL memakai jaringan privat Render. Untuk Neon, Render terhubung melalui endpoint publik Neon; URL harus mengaktifkan TLS seperti connection string bawaan Neon. Aplikasi otomatis mengubah format `postgres://`/`postgresql://` menjadi URL driver Psycopg 3. Saat startup, tabel aplikasi dibuat otomatis jika belum ada.
 
-1. Push repository ke GitHub.
-2. Di Render, pilih **New +** → **Blueprint** dan hubungkan repository.
-3. Isi `CORS_ORIGINS` dengan origin frontend production, misalnya `https://nama-frontend.onrender.com`.
-4. Deploy dan verifikasi status service pada `/health`.
+| Variable | Keterangan |
+|---|---|
+| `DATABASE_URL` | Lokal default `sqlite:///./undangan.db`; di Render isi dengan Internal Database URL PostgreSQL. |
+| `CORS_ORIGINS` | Daftar origin frontend, dipisahkan koma. Default lokal: `http://localhost:5173,http://127.0.0.1:5173`. |
 
-**Penting:** persistent disk memerlukan tipe service Render berbayar yang mendukung disk; free web service tidak menyediakan persistent disk. Jika menjalankan service tanpa persistent disk, file SQLite di filesystem instance dapat hilang saat restart, deploy, atau perubahan instance. Jangan hapus disk yang terpasang karena file database berada di sana. `DATABASE_URL` di Render harus menunjuk ke path dalam mount disk, bukan lokasi default aplikasi.
+**Batasan paket:** Free Web Service Render dapat sleep setelah idle dan filesystem lokalnya tidak persisten. Render Postgres Free memiliki batas masa berlaku, jadi cek [dokumentasi Render tentang paket Free](https://render.com/docs/free) sebelum digunakan. Neon menawarkan paket Free yang bukan trial 30 hari, tetapi memiliki batas pemakaian dan compute dapat scale-to-zero setelah idle; periksa [pricing Neon](https://neon.com/pricing) untuk kuota dan ketentuan terkini. Paket Free dari kedua penyedia memiliki batas kapasitas/availability dan tidak boleh dianggap sebagai backup produksi.
 
-Environment variable:
-
-| Variable | Default/lokasi | Keterangan |
-|---|---|---|
-| `DATABASE_URL` | Lokal: `sqlite:///./undangan.db`; Render: `sqlite:////var/data/undangan.db` | URL database SQLAlchemy. |
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Daftar origin frontend dipisahkan koma. |
-
-Database `undangan.db` lama tetap menggunakan format SQLite dan dapat dipakai lokal. Untuk membawa data lokal ke Render, pindahkan/cadangkan database secara aman ke persistent disk sebelum service menerima data produksi. Jangan commit database berisi data tamu ke repository.
+`undangan.db` lokal tidak otomatis disalin atau dimigrasikan ke Render Postgres. Tabel kosong akan dibuat saat aplikasi mulai; migrasikan data lokal secara terpisah jika ingin mempertahankannya. Jangan commit database berisi data tamu ke repository.
 
 ## Endpoint
 

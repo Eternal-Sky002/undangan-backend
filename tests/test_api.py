@@ -3,7 +3,30 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
+from app.database import normalize_database_url
 from app.main import create_app
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "postgres://user:password@host/database",
+            "postgresql+psycopg://user:password@host/database",
+        ),
+        (
+            "postgresql://user:password@host/database",
+            "postgresql+psycopg://user:password@host/database",
+        ),
+        (
+            "postgresql+psycopg://user:password@host/database",
+            "postgresql+psycopg://user:password@host/database",
+        ),
+        ("sqlite:///./undangan.db", "sqlite:///./undangan.db"),
+    ],
+)
+def test_normalize_database_url(url: str, expected: str):
+    assert normalize_database_url(url) == expected
 
 
 @pytest.fixture

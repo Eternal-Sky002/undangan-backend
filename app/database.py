@@ -11,8 +11,18 @@ class Base(DeclarativeBase):
     pass
 
 
+def normalize_database_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgres://")
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    return url
+
+
 def create_database(database_url: str | None = None) -> tuple[Engine, sessionmaker[Session]]:
-    url = database_url or os.getenv("DATABASE_URL", "sqlite:///./undangan.db")
+    url = normalize_database_url(
+        database_url or os.getenv("DATABASE_URL", "sqlite:///./undangan.db")
+    )
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
     engine = create_engine(url, connect_args=connect_args)
 
