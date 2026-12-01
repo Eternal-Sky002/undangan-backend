@@ -84,10 +84,13 @@ Contoh mengirim RSVP:
 ```json
 {
   "guest_name": "Nama Tamu",
+  "guest_count": 2,
   "attendance": "yes",
   "message": "Selamat menempuh hidup baru!"
 }
 ```
+
+`guest_count` adalah jumlah tamu bertipe integer dan bernilai `1` jika tidak dikirim. Field ini juga dapat diubah melalui `PATCH /api/rsvps/{rsvp_id}` dan dikembalikan pada seluruh respons RSVP.
 
 Frontend dapat mengambil data undangan dengan `GET /api/invitations/{slug}` dan mengelola RSVP secara mandiri melalui `/api/rsvps`. RSVP tidak memiliki relasi ke undangan; membuat, membaca, mengubah, dan menghapus RSVP tidak memerlukan slug undangan. Slug duplikat menghasilkan `409 Conflict`, data tidak ditemukan menghasilkan `404 Not Found`, dan input tidak valid menghasilkan `422 Unprocessable Entity`.
 

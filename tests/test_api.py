@@ -52,18 +52,25 @@ def test_invitation_and_rsvp_crud_are_independent(client: TestClient):
 
     created = client.post(
         "/api/rsvps",
-        json={"guest_name": "Tamu", "attendance": "yes", "message": "Selamat!"},
+        json={
+            "guest_name": "Tamu",
+            "guest_count": 2,
+            "attendance": "yes",
+            "message": "Selamat!",
+        },
     )
     assert created.status_code == 201
+    assert created.json()["guest_count"] == 2
     rsvp_id = created.json()["id"]
     assert len(client.get("/api/rsvps").json()) == 1
-    assert client.get(f"/api/rsvps/{rsvp_id}").status_code == 200
+    assert client.get(f"/api/rsvps/{rsvp_id}").json()["guest_count"] == 2
 
     updated = client.patch(
         f"/api/rsvps/{rsvp_id}",
-        json={"attendance": "no", "message": "Berhalangan hadir"},
+        json={"guest_count": 3, "attendance": "no", "message": "Berhalangan hadir"},
     )
     assert updated.status_code == 200
+    assert updated.json()["guest_count"] == 3
     assert updated.json()["attendance"] == "no"
     assert updated.json()["message"] == "Berhalangan hadir"
     assert client.delete(f"/api/rsvps/{rsvp_id}").status_code == 204
@@ -76,6 +83,7 @@ def test_deleting_invitation_does_not_delete_rsvp(client: TestClient):
         "/api/rsvps",
         json={"guest_name": "Tamu", "attendance": "no", "message": "Doa terbaik"},
     )
+    assert created_rsvp.json()["guest_count"] == 1
     rsvp_id = created_rsvp.json()["id"]
 
     updated = client.patch(
@@ -95,6 +103,15 @@ def test_invalid_slug_and_rsvp_fields_are_rejected(client: TestClient):
     assert client.post(
         "/api/rsvps",
         json={"guest_name": "Tamu", "attendance": "maybe", "message": "Hai"},
+    ).status_code == 422
+    assert client.post(
+        "/api/rsvps",
+        json={
+            "guest_name": "Tamu",
+            "guest_count": 1.5,
+            "attendance": "yes",
+            "message": "Hai",
+        },
     ).status_code == 422
 
 
@@ -142,9 +159,9 @@ def test_legacy_rsvp_invitation_foreign_key_is_removed(tmp_path):
         }
         foreign_keys = list(connection.execute("PRAGMA foreign_key_list(rsvps)"))
         saved_rsvp = connection.execute(
-            "SELECT id, guest_name, attendance, message FROM rsvps"
+            "SELECT id, guest_name, guest_count, attendance, message FROM rsvps"
         ).fetchone()
 
     assert "invitation_id" not in columns
     assert foreign_keys == []
-    assert saved_rsvp == (1, "Tamu", "yes", "Selamat")
+    assert saved_rsvp == (1, "Tamu", 1, "yes", "Selamat")
