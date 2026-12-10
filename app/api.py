@@ -34,8 +34,8 @@ def get_rsvp_or_404(db: Session, rsvp_id: int) -> RSVP:
     return rsvp
 
 
-def build_invitation_message(invitation: Invitation) -> str:
-    invitation_url = f"https://novi-rio.onrender.com/{invitation.slug}"
+def build_invitation_message(invitation: Invitation, invitation_base_url: str) -> str:
+    invitation_url = f"{invitation_base_url}/{invitation.slug}"
     return (
         "Kepada Yth.\n"
         "Bapak/Ibu/Saudara/i\n\n"
@@ -51,14 +51,16 @@ def build_invitation_message(invitation: Invitation) -> str:
     )
 
 
-def invitation_response(invitation: Invitation) -> InvitationResponse:
+def invitation_response(
+    invitation: Invitation, invitation_base_url: str
+) -> InvitationResponse:
     return InvitationResponse(
         id=invitation.id,
         name=invitation.name,
         slug=invitation.slug,
         created_at=invitation.created_at,
         updated_at=invitation.updated_at,
-        invitation_message=build_invitation_message(invitation),
+        invitation_message=build_invitation_message(invitation, invitation_base_url),
     )
 
 
@@ -82,7 +84,7 @@ def create_invitation(
             status_code=status.HTTP_409_CONFLICT, detail="Slug undangan sudah digunakan."
         ) from None
     db.refresh(invitation)
-    return invitation_response(invitation)
+    return invitation_response(invitation, request.app.state.invitation_base_url)
 
 
 @router.get("/invitations", response_model=list[InvitationResponse])
@@ -91,7 +93,7 @@ def list_invitations(request: Request, db: Session = Depends(get_db)):
         select(Invitation).order_by(Invitation.created_at.desc())
     ).all()
     return [
-        invitation_response(invitation)
+        invitation_response(invitation, request.app.state.invitation_base_url)
         for invitation in invitations
     ]
 
@@ -112,7 +114,7 @@ def read_invitation_message(
     db: Session = Depends(get_db),
 ):
     invitation = get_invitation_or_404(db, slug)
-    return build_invitation_message(invitation)
+    return build_invitation_message(invitation, request.app.state.invitation_base_url)
 
 
 @router.patch("/invitations/{slug}", response_model=InvitationResponse)
