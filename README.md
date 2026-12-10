@@ -48,6 +48,7 @@ Render Postgres internal URL memakai jaringan privat Render. Untuk Neon, Render 
 |---|---|
 | `DATABASE_URL` | Lokal default `sqlite:///./undangan.db`; di Render isi dengan Internal Database URL PostgreSQL. |
 | `CORS_ORIGINS` | Daftar origin frontend, dipisahkan koma. Default lokal: `http://localhost:5173,http://127.0.0.1:5173`. |
+| `INVITATION_BASE_URL` | URL dasar frontend untuk tautan dalam ucapan undangan. Default lokal: `http://localhost:5173`; di production isi dengan URL frontend, tanpa slug. |
 
 **Batasan paket:** Free Web Service Render dapat sleep setelah idle dan filesystem lokalnya tidak persisten. Render Postgres Free memiliki batas masa berlaku, jadi cek [dokumentasi Render tentang paket Free](https://render.com/docs/free) sebelum digunakan. Neon menawarkan paket Free yang bukan trial 30 hari, tetapi memiliki batas pemakaian dan compute dapat scale-to-zero setelah idle; periksa [pricing Neon](https://neon.com/pricing) untuk kuota dan ketentuan terkini. Paket Free dari kedua penyedia memiliki batas kapasitas/availability dan tidak boleh dianggap sebagai backup produksi.
 
@@ -60,6 +61,7 @@ Render Postgres internal URL memakai jaringan privat Render. Untuk Neon, Render 
 | `POST` | `/api/invitations` | Buat undangan dengan `name` dan `slug` |
 | `GET` | `/api/invitations` | Daftar undangan |
 | `GET` | `/api/invitations/{slug}` | Ambil detail undangan untuk custom URL |
+| `GET` | `/api/invitations/{slug}/message` | Ambil ucapan sebagai teks biasa dengan baris baru, siap disalin |
 | `PATCH` | `/api/invitations/{slug}` | Ubah nama atau slug undangan |
 | `DELETE` | `/api/invitations/{slug}` | Hapus undangan |
 | `POST` | `/api/rsvps` | Buat RSVP |
@@ -78,6 +80,8 @@ Contoh membuat undangan:
   "slug": "alya-bima"
 }
 ```
+
+Respons undangan juga menyertakan `invitation_message`, ucapan siap dibagikan dengan tautan lengkap yang dibentuk dari `INVITATION_BASE_URL` dan slug. Nilai ini tersedia pada endpoint daftar, detail, dan perubahan undangan juga.
 
 Contoh mengirim RSVP:
 

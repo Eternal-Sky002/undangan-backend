@@ -45,7 +45,26 @@ def test_invitation_and_rsvp_crud_are_independent(client: TestClient):
     invitation = invitation_response.json()
     assert invitation["name"] == "Alya & Bima"
     assert invitation["slug"] == "alya-bima"
+    assert invitation["invitation_message"] == (
+        "Kepada Yth.\n"
+        "Bapak/Ibu/Saudara/i\n\n"
+        "Assalamu'alaikum warahmatullahi wabarakatuh\n\n"
+        "Dengan penuh kebahagiaan, kami mengundang Alya & Bima "
+        "untuk hadir di pernikahan X dan Y.\n\n"
+        "Link undangan:\nhttp://localhost:5173/alya-bima\n\n"
+        "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila "
+        "Bapak/Ibu/Saudara/i berkenan hadir.\n\n"
+        "Terima kasih atas perhatian dan doa restunya.\n\n"
+        "Wassalamu'alaikum warahmatullahi wabarakatuh"
+    )
     assert client.get("/api/invitations/alya-bima").json()["id"] == invitation["id"]
+    plain_message = client.get("/api/invitations/alya-bima/message")
+    assert plain_message.headers["content-type"].startswith("text/plain")
+    assert plain_message.text == invitation["invitation_message"]
+    assert "\\n" not in plain_message.text
+    assert client.get("/api/invitations").json()[0]["invitation_message"] == (
+        invitation["invitation_message"]
+    )
     assert client.post(
         "/api/invitations", json={"name": "Undangan lain", "slug": "alya-bima"}
     ).status_code == 409
@@ -68,6 +87,24 @@ def test_invitation_and_rsvp_crud_are_independent(client: TestClient):
     assert updated.json()["message"] == "Berhalangan hadir"
     assert client.delete(f"/api/rsvps/{rsvp_id}").status_code == 204
     assert client.get(f"/api/rsvps/{rsvp_id}").status_code == 404
+
+
+def test_invitation_uses_configured_frontend_url(tmp_path):
+    database_path = tmp_path / "configured-url.db"
+    test_app = create_app(
+        f"sqlite:///{database_path.as_posix()}",
+        "https://undangan.example/app/",
+    )
+    with TestClient(test_app) as client:
+        response = client.post(
+            "/api/invitations",
+            json={"name": "Alya & Bima", "slug": "alya-bima"},
+        )
+
+    assert response.status_code == 201
+    assert "https://undangan.example/app/alya-bima" in response.json()[
+        "invitation_message"
+    ]
 
 
 def test_deleting_invitation_does_not_delete_rsvp(client: TestClient):

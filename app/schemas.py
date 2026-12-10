@@ -48,6 +48,7 @@ class InvitationResponse(BaseModel):
     slug: str
     created_at: datetime
     updated_at: datetime
+    invitation_message: str
 
 
 class RSVPCreate(BaseModel):

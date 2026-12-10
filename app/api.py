@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,12 +34,44 @@ def get_rsvp_or_404(db: Session, rsvp_id: int) -> RSVP:
     return rsvp
 
 
+def build_invitation_message(invitation: Invitation) -> str:
+    invitation_url = f"https://novi-rio.onrender.com/{invitation.slug}"
+    return (
+        "Kepada Yth.\n"
+        "Bapak/Ibu/Saudara/i\n\n"
+        "Assalamu'alaikum warahmatullahi wabarakatuh\n\n"
+        f"Dengan penuh kebahagiaan, kami mengundang {invitation.name} "
+        "untuk hadir di acara pernikahan kami.\n\n"
+        f"Info lengkap dari acara bisa ditemukan di:\n"
+        f"{invitation_url}\n\n"
+        "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila "
+        "Bapak/Ibu/Saudara/i berkenan hadir.\n\n"
+        "Terima kasih atas perhatian dan doa restunya.\n\n"
+        "Wassalamu'alaikum warahmatullahi wabarakatuh"
+    )
+
+
+def invitation_response(invitation: Invitation) -> InvitationResponse:
+    return InvitationResponse(
+        id=invitation.id,
+        name=invitation.name,
+        slug=invitation.slug,
+        created_at=invitation.created_at,
+        updated_at=invitation.updated_at,
+        invitation_message=build_invitation_message(invitation),
+    )
+
+
 @router.post(
     "/invitations",
     response_model=InvitationResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def create_invitation(payload: InvitationCreate, db: Session = Depends(get_db)):
+def create_invitation(
+    payload: InvitationCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     invitation = Invitation(name=payload.name, slug=payload.slug)
     db.add(invitation)
     try:
@@ -49,21 +82,46 @@ def create_invitation(payload: InvitationCreate, db: Session = Depends(get_db)):
             status_code=status.HTTP_409_CONFLICT, detail="Slug undangan sudah digunakan."
         ) from None
     db.refresh(invitation)
-    return invitation
+    return invitation_response(invitation)
 
 
 @router.get("/invitations", response_model=list[InvitationResponse])
-def list_invitations(db: Session = Depends(get_db)):
-    return db.scalars(select(Invitation).order_by(Invitation.created_at.desc())).all()
+def list_invitations(request: Request, db: Session = Depends(get_db)):
+    invitations = db.scalars(
+        select(Invitation).order_by(Invitation.created_at.desc())
+    ).all()
+    return [
+        invitation_response(invitation)
+        for invitation in invitations
+    ]
 
 
 @router.get("/invitations/{slug}", response_model=InvitationResponse)
-def read_invitation(slug: str, db: Session = Depends(get_db)):
-    return get_invitation_or_404(db, slug)
+def read_invitation(slug: str, request: Request, db: Session = Depends(get_db)):
+    invitation = get_invitation_or_404(db, slug)
+    return invitation_response(invitation, request.app.state.invitation_base_url)
+
+
+@router.get(
+    "/invitations/{slug}/message",
+    response_class=PlainTextResponse,
+)
+def read_invitation_message(
+    slug: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    invitation = get_invitation_or_404(db, slug)
+    return build_invitation_message(invitation)
 
 
 @router.patch("/invitations/{slug}", response_model=InvitationResponse)
-def update_invitation(slug: str, payload: InvitationUpdate, db: Session = Depends(get_db)):
+def update_invitation(
+    slug: str,
+    payload: InvitationUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     invitation = get_invitation_or_404(db, slug)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(invitation, field, value)
@@ -75,7 +133,7 @@ def update_invitation(slug: str, payload: InvitationUpdate, db: Session = Depend
             status_code=status.HTTP_409_CONFLICT, detail="Slug undangan sudah digunakan."
         ) from None
     db.refresh(invitation)
-    return invitation
+    return invitation_response(invitation, request.app.state.invitation_base_url)
 
 
 @router.delete("/invitations/{slug}", status_code=status.HTTP_204_NO_CONTENT)
