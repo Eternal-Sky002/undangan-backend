@@ -53,6 +53,7 @@ class InvitationResponse(BaseModel):
 
 class RSVPCreate(BaseModel):
     guest_name: str = Field(min_length=1, max_length=120)
+    guest_count: int = 1
     attendance: Literal["yes", "no"]
     message: str = Field(min_length=1, max_length=300)
 
@@ -67,6 +68,7 @@ class RSVPCreate(BaseModel):
 
 class RSVPUpdate(BaseModel):
     guest_name: str | None = Field(default=None, min_length=1, max_length=120)
+    guest_count: int | None = None
     attendance: Literal["yes", "no"] | None = None
     message: str | None = Field(default=None, min_length=1, max_length=300)
 
@@ -92,6 +94,7 @@ class RSVPResponse(BaseModel):
 
     id: int
     guest_name: str
+    guest_count: int
     attendance: Literal["yes", "no"]
     message: str
     created_at: datetime

@@ -48,7 +48,7 @@ def migrate_legacy_rsvp_schema(engine: Engine, rsvp_table: Table) -> None:
             return
 
         model_columns = [column.name for column in rsvp_table.columns]
-        missing_columns = set(model_columns) - existing_columns
+        missing_columns = set(model_columns) - existing_columns - {"guest_count"}
         if missing_columns:
             raise RuntimeError(
                 "Cannot migrate legacy rsvps table; missing columns: "
@@ -59,11 +59,15 @@ def migrate_legacy_rsvp_schema(engine: Engine, rsvp_table: Table) -> None:
             MetaData(), name="rsvps_without_invitation_id"
         )
         connection.execute(CreateTable(temporary_table))
+        select_list = ", ".join(
+            f'"{column}"' if column in existing_columns else "1"
+            for column in model_columns
+        )
         column_list = ", ".join(f'"{column}"' for column in model_columns)
         connection.execute(
             text(
                 f'INSERT INTO "{temporary_table.name}" ({column_list}) '
-                f' SELECT {column_list} FROM "rsvps"'
+                f' SELECT {select_list} FROM "rsvps"'
             )
         )
         connection.execute(text('DROP TABLE "rsvps"'))
