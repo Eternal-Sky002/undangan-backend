@@ -40,7 +40,7 @@ def build_invitation_message(invitation: Invitation, invitation_base_url: str) -
         "Kepada Yth.\n"
         "Bapak/Ibu/Saudara/i\n\n"
         "Assalamu'alaikum warahmatullahi wabarakatuh\n\n"
-        f"Dengan penuh kebahagiaan, kami mengundang {invitation.name} "
+        f"Dengan penuh kebahagiaan, kami mengundang *{invitation.name}* "
         "untuk hadir di acara pernikahan kami.\n\n"
         f"Info lengkap dari acara bisa ditemukan di:\n"
         f"{invitation_url}\n\n"
