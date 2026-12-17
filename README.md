@@ -1,6 +1,6 @@
 # Backend Undangan
 
-REST API FastAPI untuk mengelola undangan berdasarkan slug dan RSVP tamu. Aplikasi menggunakan SQLAlchemy, dengan SQLite untuk pengembangan lokal dan PostgreSQL untuk deployment Render.
+REST API FastAPI untuk mengelola undangan berdasarkan slug dan RSVP tamu. Aplikasi menggunakan SQLAlchemy, dengan SQLite untuk pengembangan lokal dan PostgreSQL untuk deployment.
 
 ## Menjalankan lokal (Windows)
 
@@ -24,6 +24,42 @@ API tersedia di `http://localhost:8000`, dokumentasi interaktif di `/docs`, dan 
 $env:CORS_ORIGINS = "http://localhost:5173,https://frontend-contoh.onrender.com"
 ```
 
+## Deploy ke Fly.io
+
+Repository menyertakan `Dockerfile` dan `fly.toml`. Konfigurasi default memakai SQLite pada Fly Volume di `/data`, satu machine di region Singapore (`sin`), dan health check pada `/health`. SQLite pada volume cocok untuk deployment satu machine; volume tidak dibagikan antar-machine dan bukan pengganti backup. Untuk high availability atau scale-out, gunakan PostgreSQL terkelola melalui `DATABASE_URL`.
+
+1. Install Fly CLI, lalu autentikasi:
+
+   ```powershell
+   fly auth login
+   ```
+2. Ubah nilai `app` di `fly.toml` menjadi nama aplikasi Fly yang unik, lalu buat aplikasinya:
+
+   ```powershell
+   fly apps create nama-aplikasi-unik
+   ```
+
+   Nama pada `fly apps create` harus sama dengan nilai `app` di `fly.toml`.
+3. Buat volume pada region yang sama dengan `primary_region`:
+
+   ```powershell
+   fly volumes create undangan_data --region sin --size 1
+   ```
+4. Atur URL frontend untuk CORS dan tautan undangan:
+
+   ```powershell
+   fly secrets set CORS_ORIGINS="https://domain-frontend-anda" INVITATION_BASE_URL="https://domain-frontend-anda"
+   ```
+5. Deploy dan cek status:
+
+   ```powershell
+   fly deploy
+   fly status
+   fly logs
+   ```
+
+Setelah deploy, API tersedia di `https://nama-aplikasi-unik.fly.dev`. `undangan.db` lokal tidak ikut masuk ke image; deploy pertama membuat database kosong pada volume. Migrasikan data lokal secara terpisah jika perlu. Untuk memakai PostgreSQL, atur `DATABASE_URL` dengan `fly secrets set DATABASE_URL="..."`, lalu hapus bagian `[[mounts]]` dari `fly.toml` jika volume tidak lagi diperlukan. Jangan simpan kredensial database di repository.
+
 ## Deploy ke Render dengan PostgreSQL
 
 Deployment dapat dilakukan manual dari Render Dashboard; tidak perlu Blueprint atau persistent disk. Render Web Service Free memiliki filesystem sementara, jadi SQLite lokal tidak cocok untuk penyimpanan data yang harus bertahan. Gunakan PostgreSQL terkelola seperti Render Postgres atau Neon dan hubungkan melalui `DATABASE_URL`.
@@ -46,7 +82,7 @@ Render Postgres internal URL memakai jaringan privat Render. Untuk Neon, Render 
 
 | Variable | Keterangan |
 |---|---|
-| `DATABASE_URL` | Lokal default `sqlite:///./undangan.db`; di Render isi dengan Internal Database URL PostgreSQL. |
+| `DATABASE_URL` | Lokal default `sqlite:///./undangan.db`; di Render isi dengan Internal Database URL PostgreSQL; pada Fly default ke SQLite di volume persisten `/data`. |
 | `CORS_ORIGINS` | Daftar origin frontend, dipisahkan koma. Default lokal: `http://localhost:5173,http://127.0.0.1:5173`. |
 | `INVITATION_BASE_URL` | URL dasar frontend untuk tautan dalam ucapan undangan. Default lokal: `http://localhost:5173`; di production isi dengan URL frontend, tanpa slug. |
 
